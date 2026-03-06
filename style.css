@@ -1,0 +1,269 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  font-family: sans-serif;
+  background: #1e1e2e;
+  color: #cdd6f4;
+  overflow: hidden;
+}
+
+/* ---- ツールバー ---- */
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #181825;
+  border-bottom: 1px solid #313244;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.sep {
+  width: 1px;
+  height: 20px;
+  background: #45475a;
+  flex-shrink: 0;
+}
+
+.toolbar-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+#toolbar button {
+  padding: 5px 12px;
+  border: 1px solid #45475a;
+  border-radius: 6px;
+  background: #313244;
+  color: #cdd6f4;
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+#toolbar button:hover:not(:disabled) {
+  background: #45475a;
+}
+
+#toolbar button.active {
+  background: #e74c3c;
+  border-color: #e74c3c;
+  color: #fff;
+}
+
+#toolbar button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+#toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+#toolbar input[type="range"] {
+  width: 80px;
+  cursor: pointer;
+}
+
+#zoom-info {
+  font-size: 13px;
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- カラーパレット ---- */
+#color-palette {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  flex-shrink: 0;
+  transition: transform 0.1s;
+}
+
+.color-swatch:hover {
+  transform: scale(1.25);
+}
+
+.color-swatch.active {
+  border-color: #cdd6f4;
+  box-shadow: 0 0 0 1px #cdd6f4;
+  transform: scale(1.15);
+}
+
+/* ---- メインレイアウト ---- */
+#main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ---- 入力ペイン ---- */
+#input-pane {
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  flex-shrink: 0;
+  border-right: 1px solid #313244;
+  background: #181825;
+  padding: 12px;
+  gap: 10px;
+  overflow: hidden;
+  transition: width 0.25s ease, padding 0.25s ease;
+}
+
+#input-pane.hidden {
+  width: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+#mermaid-input {
+  flex: 1;
+  resize: none;
+  background: #1e1e2e;
+  color: #cdd6f4;
+  border: 1px solid #45475a;
+  border-radius: 6px;
+  padding: 10px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  outline: none;
+  min-width: 0;
+}
+
+#mermaid-input:focus {
+  border-color: #89b4fa;
+}
+
+#btn-render {
+  padding: 8px;
+  background: #89b4fa;
+  color: #1e1e2e;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+#btn-render:hover {
+  background: #74c7ec;
+}
+
+/* ---- ビューポート ---- */
+#viewport {
+  flex: 1;
+  overflow: hidden;
+  background: #e8e8ee;
+  position: relative;
+  cursor: grab;
+}
+
+/* ---- シーン（ズーム・パン対象） ---- */
+#scene {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  display: inline-block;
+}
+
+#mermaid-output {
+  display: block;
+  background: #fff;
+  line-height: 0;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+}
+
+#mermaid-output svg {
+  display: block;
+}
+
+#mermaid-output pre {
+  line-height: 1.5;
+}
+
+#annotation-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+}
+
+/* ---- テキストボックス ---- */
+.text-box-wrapper {
+  position: absolute;
+  z-index: 3;
+}
+
+.text-box-content {
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-width: 60px;
+  min-height: 1.5em;
+  padding: 4px 8px;
+  font-size: 15px;
+  line-height: 1.5;
+  border: 2px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  user-select: none;
+  cursor: default;
+  display: inline-block;
+}
+
+/* 選択状態: 青枠、移動可 */
+.text-box-wrapper.selected > .text-box-content {
+  border-color: #89b4fa;
+  background: rgba(137, 180, 250, 0.06);
+  cursor: grab;
+}
+
+.text-box-wrapper.selected:active > .text-box-content {
+  cursor: grabbing;
+}
+
+/* 編集状態: 赤枠 */
+.text-box-wrapper.editing > .text-box-content {
+  border-color: #e74c3c;
+  background: rgba(255, 255, 255, 0.92);
+  cursor: text;
+  user-select: text;
+}
+
+/* ---- ヒント ---- */
+#hint {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  font-size: 11px;
+  color: #6c7086;
+  pointer-events: none;
+  user-select: none;
+}
