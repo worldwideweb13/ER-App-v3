@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mermaid Diagram Annotator</title>
+  <title>Diagram Annotator</title>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pako@2/dist/pako.min.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,16 +16,40 @@
     <button id="btn-undo" disabled title="元に戻す (Ctrl+Z)">↩ 戻す</button>
     <button id="btn-redo" disabled title="やり直す (Ctrl+Shift+Z)">↪ 進む</button>
     <div class="sep"></div>
-    <button id="btn-pen" title="ペンモード">ペン</button>
-    <button id="btn-text" title="テキストモード">テキスト</button>
+    <button id="btn-pen"  title="ペンモード">✏ ペン</button>
+    <button id="btn-text" title="テキストモード">Ａ テキスト</button>
     <button id="btn-clear" title="注釈を全消し">全消し</button>
-    <div class="sep"></div>
-    <span class="toolbar-label">色:</span>
-    <div id="color-palette"></div>
-    <label>
-      太さ: <input type="range" id="pen-width" min="1" max="20" value="3">
-      <span id="pen-width-label">3</span>
-    </label>
+
+    <!-- モードに応じて表示 -->
+    <div id="annotation-options">
+      <div class="sep"></div>
+      <div id="color-palette"></div>
+      <div id="pen-options">
+        <label title="ペンの太さ">
+          太さ: <input type="range" id="pen-width" min="1" max="20" value="3">
+          <span id="pen-width-label">3</span>
+        </label>
+      </div>
+      <div id="text-options">
+        <label title="文字のサイズ">
+          サイズ:
+          <select id="font-size">
+            <option value="10">10</option>
+            <option value="12">12</option>
+            <option value="14">14</option>
+            <option value="16" selected>16</option>
+            <option value="18">18</option>
+            <option value="20">20</option>
+            <option value="24">24</option>
+            <option value="28">28</option>
+            <option value="32">32</option>
+            <option value="36">36</option>
+            <option value="48">48</option>
+          </select>px
+        </label>
+      </div>
+    </div>
+
     <div class="sep"></div>
     <span id="zoom-info">100%</span>
     <button id="btn-zoom-reset">表示リセット</button>
@@ -33,6 +58,10 @@
   <div id="main">
 
     <div id="input-pane">
+      <div id="diagram-type-selector">
+        <label><input type="radio" name="diagram-type" value="mermaid" checked> Mermaid</label>
+        <label><input type="radio" name="diagram-type" value="plantuml"> PlantUML</label>
+      </div>
       <textarea id="mermaid-input" spellcheck="false"
         placeholder="Mermaid記法を入力して「描画」を押してください..."></textarea>
       <button id="btn-render">描画</button>

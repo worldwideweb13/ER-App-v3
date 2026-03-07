@@ -1,4 +1,4 @@
-mermaid.initialize({ startOnLoad: false, theme: 'default' });
+mermaid.initialize({ startOnLoad: false, theme: 'default', flowchart: { htmlLabels: false } });
 
 // ---- Constants ----
 const PALETTE = [
@@ -12,6 +12,7 @@ const MAX_HISTORY = 30;
 const state = {
   penColor: PALETTE[0],
   penWidth: 3,
+  fontSize: 16,
 };
 
 // ---- DOM refs ----
@@ -30,10 +31,14 @@ const btnTogglePanel = document.getElementById('btn-toggle-panel');
 const btnZoomReset   = document.getElementById('btn-zoom-reset');
 const btnUndo        = document.getElementById('btn-undo');
 const btnRedo        = document.getElementById('btn-redo');
-const penWidthInput  = document.getElementById('pen-width');
-const penWidthLabel  = document.getElementById('pen-width-label');
-const zoomInfo       = document.getElementById('zoom-info');
-const paletteEl      = document.getElementById('color-palette');
+const penWidthInput      = document.getElementById('pen-width');
+const penWidthLabel      = document.getElementById('pen-width-label');
+const fontSizeSelect     = document.getElementById('font-size');
+const zoomInfo           = document.getElementById('zoom-info');
+const paletteEl          = document.getElementById('color-palette');
+const annotationOptions  = document.getElementById('annotation-options');
+const penOptionsEl       = document.getElementById('pen-options');
+const textOptionsEl      = document.getElementById('text-options');
 
 // ---- Color palette ----
 PALETTE.forEach(color => {
@@ -62,6 +67,11 @@ function setMode(mode) {
   canvas.style.cursor        = mode === 'pen' ? 'crosshair' : 'default';
   viewportEl.style.cursor    = mode === 'text' ? 'text' : 'grab';
   if (mode !== 'text') deselectAll();
+
+  // コンテキストに応じてオプションを出し分け
+  annotationOptions.style.display = mode === 'pan' ? 'none' : 'flex';
+  penOptionsEl.style.display      = mode === 'pen'  ? 'flex' : 'none';
+  textOptionsEl.style.display     = mode === 'text' ? 'flex' : 'none';
 }
 
 // ---- Zoom / Pan ----
@@ -84,10 +94,11 @@ function getSnapshot() {
     textBoxData: Array.from(scene.querySelectorAll('.text-box-wrapper')).map(el => {
       const c = el.querySelector('.text-box-content');
       return {
-        left:  el.style.left,
-        top:   el.style.top,
-        html:  c.innerHTML,
-        color: c.style.color,
+        left:     el.style.left,
+        top:      el.style.top,
+        html:     c.innerHTML,
+        color:    c.style.color,
+        fontSize: c.style.fontSize,
       };
     }),
   };
@@ -139,10 +150,76 @@ function updateHistoryButtons() {
   btnRedo.disabled = redoStack.length === 0;
 }
 
-// ---- Mermaid rendering ----
+// ---- PlantUML encoding ----
+function _puml6bit(b) {
+  if (b < 10) return String.fromCharCode(48 + b);
+  b -= 10;
+  if (b < 26) return String.fromCharCode(65 + b);
+  b -= 26;
+  if (b < 26) return String.fromCharCode(97 + b);
+  b -= 26;
+  if (b === 0) return '-';
+  if (b === 1) return '_';
+  return '?';
+}
+
+function _puml3bytes(b1, b2, b3) {
+  return _puml6bit(b1 >> 2)
+    + _puml6bit(((b1 & 0x3) << 4) | (b2 >> 4))
+    + _puml6bit(((b2 & 0xf) << 2) | (b3 >> 6))
+    + _puml6bit(b3 & 0x3f);
+}
+
+function encodePlantUML(text) {
+  const utf8 = new TextEncoder().encode(text);
+  const compressed = pako.deflateRaw(utf8, { level: 9 });
+  let r = '';
+  for (let i = 0; i < compressed.length; i += 3) {
+    if (i + 2 === compressed.length) {
+      r += _puml3bytes(compressed[i], compressed[i + 1], 0);
+    } else if (i + 1 === compressed.length) {
+      r += _puml3bytes(compressed[i], 0, 0);
+    } else {
+      r += _puml3bytes(compressed[i], compressed[i + 1], compressed[i + 2]);
+    }
+  }
+  return r;
+}
+
+async function renderPlantUML(code) {
+  const encoded = encodePlantUML(code);
+  const url = `https://www.plantuml.com/plantuml/svg/${encoded}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`PlantUMLサーバーエラー: ${resp.status}`);
+  const svgText = await resp.text();
+  mermaidOutput.innerHTML = svgText;
+
+  const svgEl = mermaidOutput.querySelector('svg');
+  if (svgEl) {
+    svgEl.style.maxWidth = 'none';
+    const w = parseFloat(svgEl.getAttribute('width'))  || svgEl.offsetWidth;
+    const h = parseFloat(svgEl.getAttribute('height')) || svgEl.offsetHeight;
+    if (w > 0 && h > 0) {
+      svgEl.setAttribute('width',  w);
+      svgEl.setAttribute('height', h);
+    }
+  }
+}
+
+// ---- Diagram rendering ----
+function getDiagramType(code) {
+  // コード内容から自動判定（@startで始まる場合はPlantUML）
+  if (code && code.startsWith('@start')) {
+    setDiagramType('plantuml');
+    return 'plantuml';
+  }
+  return document.querySelector('input[name="diagram-type"]:checked').value;
+}
+
 async function renderDiagram() {
   const code = mermaidInput.value.trim();
   if (!code) return;
+  const type = getDiagramType(code);
 
   mermaidOutput.innerHTML = '';
   clearCanvas();
@@ -150,18 +227,22 @@ async function renderDiagram() {
   initHistory(); // 再描画でhistoryをリセット
 
   try {
-    const id = 'mermaid-svg-' + Date.now();
-    const { svg } = await mermaid.render(id, code);
-    mermaidOutput.innerHTML = svg;
+    if (type === 'mermaid') {
+      const id = 'mermaid-svg-' + Date.now();
+      const { svg } = await mermaid.render(id, code);
+      mermaidOutput.innerHTML = svg;
 
-    const svgEl = mermaidOutput.querySelector('svg');
-    if (svgEl) {
-      svgEl.style.maxWidth = 'none';
-      const vb = svgEl.viewBox.baseVal;
-      if (vb && vb.width > 0) {
-        svgEl.setAttribute('width',  vb.width);
-        svgEl.setAttribute('height', vb.height);
+      const svgEl = mermaidOutput.querySelector('svg');
+      if (svgEl) {
+        svgEl.style.maxWidth = 'none';
+        const vb = svgEl.viewBox.baseVal;
+        if (vb && vb.width > 0) {
+          svgEl.setAttribute('width',  vb.width);
+          svgEl.setAttribute('height', vb.height);
+        }
       }
+    } else {
+      await renderPlantUML(code);
     }
 
     syncCanvasSize();
@@ -314,9 +395,10 @@ function placeTextBox(clientX, clientY) {
 
   const content = document.createElement('div');
   content.className       = 'text-box-content';
-  content.contentEditable = 'false';
-  content.spellcheck      = false;
-  content.style.color     = state.penColor;
+  content.contentEditable  = 'false';
+  content.spellcheck       = false;
+  content.style.color      = state.penColor;
+  content.style.fontSize   = state.fontSize + 'px';
 
   wrapper.appendChild(content);
   scene.appendChild(wrapper);
@@ -326,18 +408,19 @@ function placeTextBox(clientX, clientY) {
   enterEditMode(wrapper);
 }
 
-function createTextBoxFromData({ left, top, html, color }) {
+function createTextBoxFromData({ left, top, html, color, fontSize }) {
   const wrapper = document.createElement('div');
   wrapper.className  = 'text-box-wrapper';
   wrapper.style.left = left;
   wrapper.style.top  = top;
 
   const content = document.createElement('div');
-  content.className       = 'text-box-content';
-  content.contentEditable = 'false';
-  content.spellcheck      = false;
-  content.style.color     = color;
-  content.innerHTML       = html;
+  content.className        = 'text-box-content';
+  content.contentEditable  = 'false';
+  content.spellcheck       = false;
+  content.style.color      = color;
+  content.style.fontSize   = fontSize || '16px';
+  content.innerHTML        = html;
 
   wrapper.appendChild(content);
   scene.appendChild(wrapper);
@@ -501,6 +584,42 @@ penWidthInput.addEventListener('input', (e) => {
   state.penWidth = Number(e.target.value);
   penWidthLabel.textContent = e.target.value;
 });
+
+fontSizeSelect.addEventListener('change', (e) => {
+  state.fontSize = Number(e.target.value);
+  if (selectedBox) {
+    pushHistory();
+    selectedBox.querySelector('.text-box-content').style.fontSize = state.fontSize + 'px';
+  }
+});
+
+mermaidInput.addEventListener('input', () => {
+  if (mermaidInput.value.trim() === '') {
+    mermaidOutput.innerHTML = '';
+    clearCanvas();
+    removeAllTextBoxes();
+    initHistory();
+  }
+});
+
+// ---- Diagram type switch ----
+const PLACEHOLDERS = {
+  mermaid:  'Mermaid記法を入力して「描画」を押してください...',
+  plantuml: 'PlantUML記法を入力して「描画」を押してください...',
+};
+document.querySelectorAll('input[name="diagram-type"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    mermaidInput.placeholder = PLACEHOLDERS[radio.value];
+  });
+});
+
+function setDiagramType(type) {
+  const radio = document.querySelector(`input[name="diagram-type"][value="${type}"]`);
+  if (radio) {
+    radio.checked = true;
+    mermaidInput.placeholder = PLACEHOLDERS[type];
+  }
+}
 
 // ---- Init ----
 canvas.style.pointerEvents = 'none';

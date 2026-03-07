@@ -139,6 +139,32 @@ body {
   padding-right: 0;
 }
 
+#annotation-options {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#pen-options,
+#text-options {
+  display: flex;
+  align-items: center;
+}
+
+#diagram-type-selector {
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+#diagram-type-selector label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
 #mermaid-input {
   flex: 1;
   resize: none;
@@ -228,7 +254,7 @@ body {
   min-width: 60px;
   min-height: 1.5em;
   padding: 4px 8px;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   border: 2px solid transparent;
   border-radius: 3px;
