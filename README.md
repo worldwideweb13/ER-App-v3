@@ -3,6 +3,8 @@
 Mermaid / PlantUML 記法で描いたダイアグラムに、ペンやテキストで注釈を書き込める Web アプリです。
 サーバー不要。HTML + CSS + JS のみで動作します。
 
+![アプリ画面](Img/ScreenShot.png)
+
 ---
 
 ## 機能一覧
